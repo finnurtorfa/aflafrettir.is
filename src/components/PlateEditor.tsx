@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { useEditor, EditorContent } from '@tiptap/react';
+import { useEditor, EditorContent, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { Image } from '@tiptap/extension-image';
 import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table';
@@ -12,6 +12,7 @@ import Paper from '@mui/material/Paper';
 import Divider from '@mui/material/Divider';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
+import Typography from '@mui/material/Typography';
 import FormatBoldIcon from '@mui/icons-material/FormatBold';
 import FormatItalicIcon from '@mui/icons-material/FormatItalic';
 import FormatUnderlinedIcon from '@mui/icons-material/FormatUnderlined';
@@ -28,6 +29,11 @@ import TableChartIcon from '@mui/icons-material/TableChart';
 import UndoIcon from '@mui/icons-material/Undo';
 import RedoIcon from '@mui/icons-material/Redo';
 import CodeIcon from '@mui/icons-material/Code';
+import ViewColumnIcon from '@mui/icons-material/ViewColumn';
+import TableRowsIcon from '@mui/icons-material/TableRows';
+import DeleteIcon from '@mui/icons-material/Delete';
+import CallMergeIcon from '@mui/icons-material/CallMerge';
+import CallSplitIcon from '@mui/icons-material/CallSplit';
 import './PlateEditor.css';
 
 interface EnhancedEditorProps {
@@ -60,6 +66,70 @@ const ToolbarButton: React.FC<{
     </span>
   </Tooltip>
 );
+
+// Contextual toolbar shown when cursor is inside a table
+const TableToolbar: React.FC<{ editor: ReturnType<typeof useEditor> }> = ({ editor }) => {
+  const inTable = useEditorState({
+    editor,
+    selector: (ctx) => ctx.editor.isActive('table'),
+  });
+
+  if (!editor || !inTable) return null;
+
+  const btn = (title: string, icon: React.ReactNode, action: () => void, disabled = false) => (
+    <ToolbarButton key={title} title={title} onClick={action} disabled={disabled}>
+      {icon}
+    </ToolbarButton>
+  );
+
+  return (
+    <Box
+      sx={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 0.25,
+        px: 0.75,
+        py: 0.5,
+        borderBottom: 1,
+        borderColor: 'primary.200',
+        bgcolor: 'primary.50',
+      }}
+    >
+      <Typography variant="caption" sx={{ color: 'primary.700', fontWeight: 600, mr: 0.5 }}>
+        Tafla:
+      </Typography>
+
+      {/* Column controls */}
+      {btn('Bæta við dálk til vinstri', <><ViewColumnIcon fontSize="small" /><Typography variant="caption" sx={{ ml: 0.25 }}>←</Typography></>, () => editor.chain().focus().addColumnBefore().run())}
+      {btn('Bæta við dálk til hægri', <><ViewColumnIcon fontSize="small" /><Typography variant="caption" sx={{ ml: 0.25 }}>→</Typography></>, () => editor.chain().focus().addColumnAfter().run())}
+      {btn('Eyða dálki', <><DeleteIcon fontSize="small" /><Typography variant="caption" sx={{ ml: 0.25 }}>dálkur</Typography></>, () => editor.chain().focus().deleteColumn().run())}
+
+      <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+
+      {/* Row controls */}
+      {btn('Bæta við röð fyrir ofan', <><TableRowsIcon fontSize="small" /><Typography variant="caption" sx={{ ml: 0.25 }}>↑</Typography></>, () => editor.chain().focus().addRowBefore().run())}
+      {btn('Bæta við röð fyrir neðan', <><TableRowsIcon fontSize="small" /><Typography variant="caption" sx={{ ml: 0.25 }}>↓</Typography></>, () => editor.chain().focus().addRowAfter().run())}
+      {btn('Eyða röð', <><DeleteIcon fontSize="small" /><Typography variant="caption" sx={{ ml: 0.25 }}>röð</Typography></>, () => editor.chain().focus().deleteRow().run())}
+
+      <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+
+      {/* Cell controls */}
+      {btn('Sameina reiti (veldu marga)', <CallMergeIcon fontSize="small" />, () => editor.chain().focus().mergeCells().run(), !editor.can().mergeCells())}
+      {btn('Skipta reiti', <CallSplitIcon fontSize="small" />, () => editor.chain().focus().splitCell().run(), !editor.can().splitCell())}
+
+      <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+
+      {/* Header toggle */}
+      {btn('Skipta haus-röð', <><TableChartIcon fontSize="small" /><Typography variant="caption" sx={{ ml: 0.25 }}>H</Typography></>, () => editor.chain().focus().toggleHeaderRow().run())}
+      {btn('Skipta haus-dálk', <><TableChartIcon fontSize="small" /><Typography variant="caption" sx={{ ml: 0.25 }}>H|</Typography></>, () => editor.chain().focus().toggleHeaderColumn().run())}
+
+      <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+
+      {btn('Eyða töflu', <DeleteIcon fontSize="small" color="error" />, () => editor.chain().focus().deleteTable().run())}
+    </Box>
+  );
+};
 
 export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChange }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -237,6 +307,8 @@ export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChang
       </Box>
 
       <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageFile} style={{ display: 'none' }} />
+
+      <TableToolbar editor={editor} />
 
       <EditorContent editor={editor} className="tiptap-editor-content" />
     </Paper>
