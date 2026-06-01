@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import type { Descendant } from 'slate';
 import Layout from '../components/Layout';
 import { EnhancedEditor as PlateEditor } from '../components/PlateEditor';
 import type { NewsArticle, Category } from '../types';
@@ -31,12 +30,18 @@ const ArticleEditor: React.FC = () => {
   const [category, setCategory] = useState('');
   const [categories, setCategories] = useState<Category[]>([]);
   const [published, setPublished] = useState(false);
-  const [editorValue, setEditorValue] = useState<Descendant[]>([
-    {
-      type: 'paragraph',
-      children: [{ text: '' }],
-    } as any,
-  ]);
+  const [editorContent, setEditorContent] = useState<string>('');
+
+  // Extract plain text from legacy Slate JSON format
+  const slateToText = (json: unknown[]): string => {
+    const extractText = (nodes: unknown[]): string =>
+      nodes.map((n: any) => {
+        if (typeof n.text === 'string') return n.text;
+        if (Array.isArray(n.children)) return extractText(n.children);
+        return '';
+      }).join('');
+    return `<p>${extractText(json)}</p>`;
+  };
 
   useEffect(() => {
     const savedCategories = JSON.parse(localStorage.getItem('categories') || '[]') as Category[];
@@ -56,15 +61,16 @@ const ArticleEditor: React.FC = () => {
         setPublishDate(article.publishDate || article.createdAt);
         setCategory(article.category || (activeCategories.length > 0 ? activeCategories[0].name : ''));
         try {
-          const parsedContent = JSON.parse(article.content);
-          setEditorValue(parsedContent);
+          const parsed = JSON.parse(article.content);
+          // Legacy Slate JSON format (array of nodes) — extract text
+          if (Array.isArray(parsed)) {
+            setEditorContent(slateToText(parsed));
+          } else {
+            setEditorContent(article.content);
+          }
         } catch {
-          setEditorValue([
-            {
-              type: 'paragraph',
-              children: [{ text: article.content }],
-            } as any,
-          ]);
+          // Plain text or HTML — use as-is
+          setEditorContent(article.content);
         }
         setPublished(article.published);
       }
@@ -72,7 +78,7 @@ const ArticleEditor: React.FC = () => {
   }, [id]);
 
   const handleSave = () => {
-    const content = JSON.stringify(editorValue);
+    const content = editorContent;
     const articles = JSON.parse(localStorage.getItem('articles') || '[]');
     
     if (id) {
@@ -190,7 +196,7 @@ const ArticleEditor: React.FC = () => {
             <Typography variant="subtitle1" gutterBottom>
               Efni
             </Typography>
-            <PlateEditor value={editorValue} onChange={setEditorValue} />
+            <PlateEditor content={editorContent} onChange={setEditorContent} />
           </Box>
           <FormControlLabel
             control={

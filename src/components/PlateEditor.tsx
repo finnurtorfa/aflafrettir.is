@@ -1,20 +1,269 @@
-import React, { useMemo, useCallback } from 'react';
-import { createEditor, Editor, Transforms, Element as SlateElement, Range } from 'slate';
-import type { Descendant, BaseEditor } from 'slate';
-import { Slate, Editable, withReact, ReactEditor } from 'slate-react';
-import type { RenderElementProps, RenderLeafProps } from 'slate-react';
-import { withHistory } from 'slate-history';
+import React, { useEffect, useRef } from 'react';
+import { useEditor, EditorContent, BubbleMenu } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Image from '@tiptap/extension-image';
+import Table from '@tiptap/extension-table';
+import TableRow from '@tiptap/extension-table-row';
+import TableCell from '@tiptap/extension-table-cell';
+import TableHeader from '@tiptap/extension-table-header';
+import Link from '@tiptap/extension-link';
+import TextAlign from '@tiptap/extension-text-align';
+import Underline from '@tiptap/extension-underline';
+import Placeholder from '@tiptap/extension-placeholder';
+import Box from '@mui/material/Box';
+import Paper from '@mui/material/Paper';
+import Divider from '@mui/material/Divider';
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
+import FormatBoldIcon from '@mui/icons-material/FormatBold';
+import FormatItalicIcon from '@mui/icons-material/FormatItalic';
+import FormatUnderlinedIcon from '@mui/icons-material/FormatUnderlined';
+import FormatStrikethroughIcon from '@mui/icons-material/FormatStrikethrough';
+import FormatListBulletedIcon from '@mui/icons-material/FormatListBulleted';
+import FormatListNumberedIcon from '@mui/icons-material/FormatListNumbered';
+import FormatQuoteIcon from '@mui/icons-material/FormatQuote';
+import FormatAlignLeftIcon from '@mui/icons-material/FormatAlignLeft';
+import FormatAlignCenterIcon from '@mui/icons-material/FormatAlignCenter';
+import FormatAlignRightIcon from '@mui/icons-material/FormatAlignRight';
+import LinkIcon from '@mui/icons-material/Link';
+import ImageIcon from '@mui/icons-material/Image';
+import TableChartIcon from '@mui/icons-material/TableChart';
+import UndoIcon from '@mui/icons-material/Undo';
+import RedoIcon from '@mui/icons-material/Redo';
+import CodeIcon from '@mui/icons-material/Code';
 import './PlateEditor.css';
 
 interface EnhancedEditorProps {
-  value: Descendant[];
-  onChange: (value: Descendant[]) => void;
+  content: string;
+  onChange: (html: string) => void;
 }
 
-// Custom types for our editor
-type CustomEditor = BaseEditor & ReactEditor;
+const ToolbarButton: React.FC<{
+  title: string;
+  active?: boolean;
+  disabled?: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}> = ({ title, active, disabled, onClick, children }) => (
+  <Tooltip title={title} arrow>
+    <span>
+      <IconButton
+        size="small"
+        onClick={onClick}
+        disabled={disabled}
+        sx={{
+          borderRadius: 1,
+          color: active ? 'primary.main' : 'text.secondary',
+          bgcolor: active ? 'primary.50' : 'transparent',
+          '&:hover': { bgcolor: active ? 'primary.100' : 'action.hover' },
+        }}
+      >
+        {children}
+      </IconButton>
+    </span>
+  </Tooltip>
+);
 
-const LIST_TYPES = ['numbered-list', 'bulleted-list'];
+export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChange }) => {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit.configure({ codeBlock: false }),
+      Underline,
+      TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      Link.configure({ openOnClick: false, HTMLAttributes: { rel: 'noopener noreferrer' } }),
+      Image.configure({ allowBase64: true, inline: false }),
+      Table.configure({ resizable: true }),
+      TableRow,
+      TableHeader,
+      TableCell,
+      Placeholder.configure({ placeholder: 'Skrifaðu efni fréttarinnar hér...' }),
+    ],
+    content,
+    onUpdate: ({ editor: e }) => onChange(e.getHTML()),
+    editorProps: {
+      handlePaste(_view, event) {
+        // Paste image from clipboard (e.g. screenshot)
+        const items = event.clipboardData?.items;
+        if (!items) return false;
+        for (const item of items) {
+          if (item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) {
+              readFileAsBase64(file, (src) => {
+                editor?.chain().focus().setImage({ src }).run();
+              });
+              return true;
+            }
+          }
+        }
+        return false; // let TipTap handle HTML (Excel tables, etc.)
+      },
+      handleDrop(_view, event) {
+        const files = event.dataTransfer?.files;
+        if (!files?.length) return false;
+        for (const file of Array.from(files)) {
+          if (file.type.startsWith('image/')) {
+            readFileAsBase64(file, (src) => {
+              editor?.chain().focus().setImage({ src }).run();
+            });
+            return true;
+          }
+        }
+        return false;
+      },
+    },
+  });
+
+  // Sync external content changes (e.g. loading an article)
+  useEffect(() => {
+    if (editor && content !== editor.getHTML()) {
+      editor.commands.setContent(content || '');
+    }
+  }, [content]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const readFileAsBase64 = (file: File, cb: (src: string) => void) => {
+    const reader = new FileReader();
+    reader.onload = (e) => cb(e.target?.result as string);
+    reader.readAsDataURL(file);
+  };
+
+  const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) readFileAsBase64(file, (src) => editor?.chain().focus().setImage({ src }).run());
+    e.target.value = '';
+  };
+
+  const insertLink = () => {
+    const url = window.prompt('Sláðu inn vefslóð:');
+    if (url) editor?.chain().focus().setLink({ href: url }).run();
+  };
+
+  const insertTable = () => {
+    editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
+  };
+
+  if (!editor) return null;
+
+  return (
+    <Paper variant="outlined" sx={{ overflow: 'hidden' }}>
+      {/* Floating format menu on text selection */}
+      <BubbleMenu editor={editor} tippyOptions={{ duration: 100 }}>
+        <Paper elevation={3} sx={{ display: 'flex', p: 0.5, gap: 0.5 }}>
+          <ToolbarButton title="Feitletrað" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}>
+            <FormatBoldIcon fontSize="small" />
+          </ToolbarButton>
+          <ToolbarButton title="Skáletrað" active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}>
+            <FormatItalicIcon fontSize="small" />
+          </ToolbarButton>
+          <ToolbarButton title="Undirstrikað" active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}>
+            <FormatUnderlinedIcon fontSize="small" />
+          </ToolbarButton>
+          <ToolbarButton title="Tengill" active={editor.isActive('link')} onClick={insertLink}>
+            <LinkIcon fontSize="small" />
+          </ToolbarButton>
+        </Paper>
+      </BubbleMenu>
+
+      {/* Main toolbar */}
+      <Box
+        sx={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          gap: 0.25,
+          p: 0.75,
+          borderBottom: 1,
+          borderColor: 'divider',
+          bgcolor: 'grey.50',
+        }}
+      >
+        <ToolbarButton title="Afturkalla (Ctrl+Z)" onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()}>
+          <UndoIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Endurtaka (Ctrl+Y)" onClick={() => editor.chain().focus().redo().run()} disabled={!editor.can().redo()}>
+          <RedoIcon fontSize="small" />
+        </ToolbarButton>
+
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+
+        {/* Headings */}
+        {([1, 2, 3] as const).map((level) => (
+          <ToolbarButton
+            key={level}
+            title={`Fyrirsögn ${level}`}
+            active={editor.isActive('heading', { level })}
+            onClick={() => editor.chain().focus().toggleHeading({ level }).run()}
+          >
+            <Box component="span" sx={{ fontWeight: 'bold', fontSize: '0.75rem', lineHeight: 1 }}>
+              H{level}
+            </Box>
+          </ToolbarButton>
+        ))}
+
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+
+        <ToolbarButton title="Feitletrað (Ctrl+B)" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}>
+          <FormatBoldIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Skáletrað (Ctrl+I)" active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}>
+          <FormatItalicIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Undirstrikað (Ctrl+U)" active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}>
+          <FormatUnderlinedIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Yfirstrikað" active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()}>
+          <FormatStrikethroughIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Kóði" active={editor.isActive('code')} onClick={() => editor.chain().focus().toggleCode().run()}>
+          <CodeIcon fontSize="small" />
+        </ToolbarButton>
+
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+
+        <ToolbarButton title="Punktalisti" active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()}>
+          <FormatListBulletedIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Númeraður listi" active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}>
+          <FormatListNumberedIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Tilvitnun" active={editor.isActive('blockquote')} onClick={() => editor.chain().focus().toggleBlockquote().run()}>
+          <FormatQuoteIcon fontSize="small" />
+        </ToolbarButton>
+
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+
+        <ToolbarButton title="Vinstri jöfnun" active={editor.isActive({ textAlign: 'left' })} onClick={() => editor.chain().focus().setTextAlign('left').run()}>
+          <FormatAlignLeftIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Miðjujöfnun" active={editor.isActive({ textAlign: 'center' })} onClick={() => editor.chain().focus().setTextAlign('center').run()}>
+          <FormatAlignCenterIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Hægri jöfnun" active={editor.isActive({ textAlign: 'right' })} onClick={() => editor.chain().focus().setTextAlign('right').run()}>
+          <FormatAlignRightIcon fontSize="small" />
+        </ToolbarButton>
+
+        <Divider orientation="vertical" flexItem sx={{ mx: 0.5 }} />
+
+        <ToolbarButton title="Tengill" active={editor.isActive('link')} onClick={insertLink}>
+          <LinkIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Hlaða upp mynd / líma mynd" onClick={() => fileInputRef.current?.click()}>
+          <ImageIcon fontSize="small" />
+        </ToolbarButton>
+        <ToolbarButton title="Setja inn töflu (líma úr Excel)" onClick={insertTable}>
+          <TableChartIcon fontSize="small" />
+        </ToolbarButton>
+      </Box>
+
+      <input ref={fileInputRef} type="file" accept="image/*" onChange={handleImageFile} style={{ display: 'none' }} />
+
+      <EditorContent editor={editor} className="tiptap-editor-content" />
+    </Paper>
+  );
+};
+
 const TEXT_ALIGN_TYPES = ['left', 'center', 'right', 'justify'];
 
 const Element = ({ attributes, children, element }: RenderElementProps) => {

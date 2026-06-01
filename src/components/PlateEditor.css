@@ -1,160 +1,153 @@
-.plate-editor-container {
-  width: 100%;
-}
-
-.plate-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  padding: 0.5rem;
-  background: #f8f9fa;
-  border: 1px solid #ddd;
-  border-bottom: none;
-  border-radius: 4px 4px 0 0;
-}
-
-.plate-toolbar button {
-  padding: 0.5rem 1rem;
-  background: white;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 0.875rem;
-  transition: all 0.2s;
-}
-
-.plate-toolbar button:hover {
-  background: #e9ecef;
-}
-
-.plate-toolbar button.is-active {
-  background: #77ccdd;
-  color: white;
-  border-color: #77ccdd;
-}
-
-.toolbar-separator {
-  width: 1px;
-  height: 24px;
-  background: #ddd;
-  margin: 0 0.25rem;
-}
-
-.plate-content {
-  border: 1px solid #ddd;
-  border-radius: 0 0 4px 4px;
+/* TipTap editor content area */
+.tiptap-editor-content .ProseMirror {
   min-height: 400px;
-  padding: 1rem;
-  background: white;
+  padding: 1.25rem 1.5rem;
   outline: none;
   font-family: inherit;
+  font-size: 1rem;
+  line-height: 1.7;
 }
 
-.plate-content p {
-  margin-bottom: 1rem;
+.tiptap-editor-content .ProseMirror:focus {
+  outline: none;
 }
 
-.plate-content h2 {
-  font-size: 1.5rem;
-  font-weight: bold;
-  margin-top: 1.5rem;
-  margin-bottom: 1rem;
+/* Placeholder */
+.tiptap-editor-content .ProseMirror p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  color: #aaa;
+  pointer-events: none;
+  float: left;
+  height: 0;
 }
 
-.plate-content h3 {
-  font-size: 1.25rem;
-  font-weight: bold;
-  margin-top: 1.25rem;
-  margin-bottom: 0.75rem;
+/* Typography */
+.tiptap-editor-content .ProseMirror p {
+  margin: 0 0 0.75rem 0;
 }
 
-.plate-content h1 {
+.tiptap-editor-content .ProseMirror h1 {
   font-size: 2rem;
-  font-weight: bold;
-  margin-top: 1.75rem;
-  margin-bottom: 1.25rem;
+  font-weight: 700;
+  margin: 1.5rem 0 0.75rem;
+  line-height: 1.2;
 }
 
-.plate-content ul,
-.plate-content ol {
+.tiptap-editor-content .ProseMirror h2 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 1.25rem 0 0.6rem;
+  line-height: 1.3;
+}
+
+.tiptap-editor-content .ProseMirror h3 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
+  line-height: 1.4;
+}
+
+/* Lists */
+.tiptap-editor-content .ProseMirror ul,
+.tiptap-editor-content .ProseMirror ol {
   padding-left: 1.5rem;
-  margin-bottom: 1rem;
+  margin: 0 0 0.75rem;
 }
 
-.plate-content ul {
-  list-style-type: disc;
-}
+.tiptap-editor-content .ProseMirror ul { list-style-type: disc; }
+.tiptap-editor-content .ProseMirror ol { list-style-type: decimal; }
+.tiptap-editor-content .ProseMirror li { margin-bottom: 0.2rem; }
 
-.plate-content ol {
-  list-style-type: decimal;
-}
-
-.plate-content li {
-  margin-bottom: 0.25rem;
-}
-
-.plate-content blockquote {
+/* Blockquote */
+.tiptap-editor-content .ProseMirror blockquote {
   border-left: 4px solid #77ccdd;
   padding-left: 1rem;
-  margin-left: 0;
-  margin-bottom: 1rem;
+  margin: 0.75rem 0;
   font-style: italic;
   color: #555;
 }
 
-.plate-content code {
-  background-color: #f5f5f5;
+/* Code */
+.tiptap-editor-content .ProseMirror code {
+  background: #f5f5f5;
   border: 1px solid #e0e0e0;
   border-radius: 3px;
-  padding: 0.2em 0.4em;
+  padding: 0.15em 0.4em;
   font-family: 'Courier New', Courier, monospace;
-  font-size: 0.9em;
+  font-size: 0.88em;
 }
 
-.plate-content a {
-  color: #77ccdd;
+/* Links */
+.tiptap-editor-content .ProseMirror a {
+  color: #1976d2;
   text-decoration: underline;
   cursor: pointer;
 }
 
-.plate-content a:hover {
-  color: #5a9fb0;
-}
-
-.plate-content img {
+/* Images */
+.tiptap-editor-content .ProseMirror img {
   display: block;
   max-width: 100%;
   height: auto;
-  border-radius: 4px;
+  border-radius: 6px;
   margin: 1rem 0;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.12);
 }
 
-.plate-content table {
+.tiptap-editor-content .ProseMirror img.ProseMirror-selectednode {
+  outline: 3px solid #1976d2;
+}
+
+/* Tables */
+.tiptap-editor-content .ProseMirror table {
   border-collapse: collapse;
   width: 100%;
   margin: 1rem 0;
-  border: 1px solid #ddd;
+  font-size: 0.95rem;
 }
 
-.plate-content table td {
+.tiptap-editor-content .ProseMirror table td,
+.tiptap-editor-content .ProseMirror table th {
   border: 1px solid #ddd;
-  padding: 0.75rem;
-  min-width: 50px;
+  padding: 0.6rem 0.85rem;
+  min-width: 60px;
   vertical-align: top;
+  position: relative;
 }
 
-.plate-content table tr:nth-child(odd) {
-  background-color: #f9f9f9;
+.tiptap-editor-content .ProseMirror table th {
+  background: #f3f6f9;
+  font-weight: 600;
+  text-align: left;
 }
 
-.plate-content table tr:hover {
-  background-color: #f0f0f0;
+.tiptap-editor-content .ProseMirror table tr:nth-child(even) td {
+  background: #fafafa;
 }
 
-.plate-content [data-slate-placeholder]:before {
-  content: attr(placeholder);
-  color: #999;
-  opacity: 0.5;
-  pointer-events: none;
+.tiptap-editor-content .ProseMirror table .selectedCell {
+  background: #dbeafe !important;
+}
+
+/* Column resize handle */
+.tiptap-editor-content .ProseMirror .column-resize-handle {
   position: absolute;
+  right: -2px;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: #1976d2;
+  cursor: col-resize;
+  opacity: 0;
+  transition: opacity 0.2s;
 }
+
+.tiptap-editor-content .ProseMirror table:hover .column-resize-handle {
+  opacity: 0.4;
+}
+
+.tiptap-editor-content .ProseMirror .column-resize-handle:hover,
+.tiptap-editor-content .ProseMirror .resize-cursor .column-resize-handle {
+  opacity: 1;
+}
+
