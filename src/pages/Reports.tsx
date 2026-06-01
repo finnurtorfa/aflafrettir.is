@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import axios from 'axios';
 import Layout from '../components/Layout';
 import settings from '../../settings.json';
+import { useAuth } from '../context/AuthContext';
 import Container from '@mui/material/Container';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -17,10 +18,10 @@ import DownloadIcon from '@mui/icons-material/Download';
 const Reports: React.FC = () => {
   const [downloading, setDownloading] = useState(false);
   const [error, setError] = useState('');
-  
-  // API host from settings.json (private config file, not in public/)
+  const { user } = useAuth();
+
   const apiHost = settings.api.host;
-  
+
   // Date range state - default to last 30 days
   const today = new Date();
   const thirtyDaysAgo = new Date(today);
@@ -44,41 +45,29 @@ const Reports: React.FC = () => {
     setError('');
     
     try {
-      // Build URL with date parameters
-      // apiHost comes from settings.json (e.g., https://api.example.com)
-      // Full endpoint: https://api.example.com/fishing-reports/export
-      const url = `${apiHost}/fishing-reports/export?from=${fromDate}&to=${toDate}`;
-      
-      // Call external API to download Excel file
+      const url = `${apiHost}/api/landings?from=${fromDate}&to=${toDate}`;
+
       const response = await axios.get(url, {
-        responseType: 'blob', // Important: tells axios to expect binary data
+        responseType: 'blob',
         headers: {
-          'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-        }
+          'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          'Authorization': `Bearer ${user?.token}`,
+        },
       });
 
-      // Create a blob from the response
-      const blob = new Blob([response.data], { 
-        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      const blob = new Blob([response.data], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       });
 
-      // Create a download link and trigger it
       const downloadUrl = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = downloadUrl;
-      
-      // Generate filename with date range
-      const fileName = `afla-skyrsla-${fromDate}-til-${toDate}.xlsx`;
-      link.setAttribute('download', fileName);
-      
-      // Trigger download
+      link.setAttribute('download', `afla-skyrsla-${fromDate}-til-${toDate}.xlsx`);
       document.body.appendChild(link);
       link.click();
-      
-      // Cleanup
       link.remove();
       window.URL.revokeObjectURL(downloadUrl);
-      
+
     } catch (err: any) {
       console.error('Download error:', err);
       if (err.response) {
@@ -119,9 +108,7 @@ const Reports: React.FC = () => {
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
                 InputLabelProps={{ shrink: true }}
-                inputProps={{
-                  max: toDate,
-                }}
+                inputProps={{ max: toDate }}
               />
             </Grid>
             <Grid size={{ xs: 12, sm: 4 }}>
@@ -165,3 +152,4 @@ const Reports: React.FC = () => {
 };
 
 export default Reports;
+

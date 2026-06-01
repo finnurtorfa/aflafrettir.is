@@ -47,14 +47,14 @@ A modern admin interface for a news website focused on the Icelandic fishing ind
 - **Axios** for API calls
 - **LocalStorage** for data persistence (replace with backend API)
 - **Nginx** for production deployment
-- **Docker/Podman** for containerization
+- **Podman** for containerization
 
 ## Getting Started
 
 ### Prerequisites
 
 - **Node.js 22+** (for local development)
-- **Podman** or **Docker** (for containerized deployment)
+- **Podman** (for containerized deployment)
 
 ### Option 1: Local Development
 
@@ -124,22 +124,22 @@ This will:
 - Enable hot module replacement
 - Run Vite dev server in container
 
-### Option 4: Run with Docker
+### Option 4: Run with Podman
 
-#### Using Docker Compose
+#### Using Podman Compose
 
 ```bash
-docker-compose up -d --build
+podman-compose up -d --build
 ```
 
-#### Manual Docker Commands
+#### Manual Podman Commands
 
 ```bash
 # Build the container image
-docker build -t aflafrettir-admin:latest .
+podman build -t aflafrettir-admin:latest .
 
 # Run the container
-docker run -d \
+podman run -d \
   --name aflafrettir-admin \
   -p 3000:80 \
   aflafrettir-admin:latest
@@ -150,8 +150,8 @@ Visit **http://localhost:3000**
 #### Stop the Services
 
 ```bash
-# Docker Compose
-docker-compose down
+# Podman Compose
+podman-compose down
 
 # Podman Compose
 podman-compose down
@@ -396,7 +396,7 @@ sudo usermod -aG podman $USER
 
 Ensure you have:
 - Enough disk space (>2GB free)
-- Docker/Podman is running properly
+- Podman is running properly
 - Internet connection for npm dependencies
 - Node.js 22+ installed (for local builds)
 

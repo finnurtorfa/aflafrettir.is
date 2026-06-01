@@ -108,7 +108,7 @@ cp settings.production.json settings.json
 npm run build
 ```
 
-## Docker Deployment
+## Podman Deployment
 
 Copy settings before building:
 

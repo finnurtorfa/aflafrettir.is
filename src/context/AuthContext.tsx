@@ -1,6 +1,8 @@
 import React, { createContext, useState, useContext } from 'react';
 import type { ReactNode } from 'react';
+import axios from 'axios';
 import type { User } from '../types';
+import settings from '../../settings.json';
 
 interface AuthContextType {
   user: User | null;
@@ -17,16 +19,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     return savedUser ? JSON.parse(savedUser) : null;
   });
 
-  const login = async (email: string, _password: string) => {
-    // Mock login - replace with actual API call
-    const mockUser: User = {
-      id: '1',
+  const login = async (email: string, password: string) => {
+    const { token_url, client_id, client_secret } = settings.oauth2;
+
+    const resp = await axios.post<{ access_token: string; scope: string }>(
+      token_url,
+      {
+        grant_type: 'password',
+        client_id,
+        client_secret,
+        username: email,
+        password,
+        scope: 'api:read profile:read',
+      },
+    );
+
+    const loggedInUser: User = {
+      id: email,
       email,
-      name: 'Stjórnandi',
-      token: 'mock-token-' + Date.now(),
+      name: email,
+      token: resp.data.access_token,
     };
-    setUser(mockUser);
-    localStorage.setItem('user', JSON.stringify(mockUser));
+    setUser(loggedInUser);
+    localStorage.setItem('user', JSON.stringify(loggedInUser));
   };
 
   const logout = () => {
