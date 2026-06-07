@@ -39,6 +39,8 @@ import './PlateEditor.css';
 interface EnhancedEditorProps {
   content: string;
   onChange: (html: string) => void;
+  /** If provided, images are uploaded via this function instead of base64-encoded. */
+  uploadImage?: (file: File) => Promise<string>;
 }
 
 const ToolbarButton: React.FC<{
@@ -131,8 +133,18 @@ const TableToolbar: React.FC<{ editor: ReturnType<typeof useEditor> }> = ({ edit
   );
 };
 
-export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChange }) => {
+export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChange, uploadImage }) => {
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  /** Resolves a File to a src string — uploads to S3 if uploadImage is provided, otherwise base64. */
+  const resolveImageSrc = async (file: File): Promise<string> => {
+    if (uploadImage) return uploadImage(file);
+    return new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onload = (e) => resolve(e.target?.result as string);
+      reader.readAsDataURL(file);
+    });
+  };
 
   const editor = useEditor({
     extensions: [
@@ -140,7 +152,7 @@ export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChang
       Underline,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Link.configure({ openOnClick: false, HTMLAttributes: { rel: 'noopener noreferrer' } }),
-      Image.configure({ allowBase64: true, inline: false }),
+      Image.configure({ inline: false }),
       Table.configure({ resizable: true }),
       TableRow,
       TableHeader,
@@ -151,28 +163,27 @@ export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChang
     onUpdate: ({ editor: e }) => onChange(e.getHTML()),
     editorProps: {
       handlePaste(_view, event) {
-        // Paste image from clipboard (e.g. screenshot)
         const items = event.clipboardData?.items;
         if (!items) return false;
         for (const item of items) {
           if (item.type.startsWith('image/')) {
             const file = item.getAsFile();
             if (file) {
-              readFileAsBase64(file, (src) => {
+              resolveImageSrc(file).then((src) => {
                 editor?.chain().focus().setImage({ src }).run();
               });
               return true;
             }
           }
         }
-        return false; // let TipTap handle HTML (Excel tables, etc.)
+        return false;
       },
       handleDrop(_view, event) {
         const files = event.dataTransfer?.files;
         if (!files?.length) return false;
         for (const file of Array.from(files)) {
           if (file.type.startsWith('image/')) {
-            readFileAsBase64(file, (src) => {
+            resolveImageSrc(file).then((src) => {
               editor?.chain().focus().setImage({ src }).run();
             });
             return true;
@@ -190,15 +201,9 @@ export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChang
     }
   }, [content]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const readFileAsBase64 = (file: File, cb: (src: string) => void) => {
-    const reader = new FileReader();
-    reader.onload = (e) => cb(e.target?.result as string);
-    reader.readAsDataURL(file);
-  };
-
   const handleImageFile = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) readFileAsBase64(file, (src) => editor?.chain().focus().setImage({ src }).run());
+    if (file) resolveImageSrc(file).then((src) => editor?.chain().focus().setImage({ src }).run());
     e.target.value = '';
   };
 

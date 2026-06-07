@@ -6,7 +6,7 @@ import type { Category } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { getArticle, createArticle, updateArticle } from '../api/articles';
 import { listCategories } from '../api/categories';
-import { presignUpload, confirmUpload, listImages, deleteImage } from '../api/images';
+import { presignTemp, presignUpload, confirmUpload, listImages, deleteImage } from '../api/images';
 import type { ImageRecord } from '../api/images';
 import Container from '@mui/material/Container';
 import Box from '@mui/material/Box';
@@ -142,6 +142,13 @@ const ArticleEditor: React.FC = () => {
     setTimeout(() => setCopiedId(null), 2000);
   };
 
+  /** Uploads a file to MinIO and returns the public URL for embedding in article content. */
+  const uploadImageToStorage = async (file: File): Promise<string> => {
+    const { uploadUrl, url } = await presignTemp(file.name, file.type);
+    await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+    return url;
+  };
+
   const handleSave = async () => {
     if (!title.trim()) {
       setError('Titill er nauðsynlegur');
@@ -258,7 +265,7 @@ const ArticleEditor: React.FC = () => {
             <Typography variant="subtitle1" gutterBottom>
               Efni
             </Typography>
-            <PlateEditor content={editorContent} onChange={setEditorContent} />
+            <PlateEditor content={editorContent} onChange={setEditorContent} uploadImage={uploadImageToStorage} />
           </Box>
           <FormControlLabel
             control={

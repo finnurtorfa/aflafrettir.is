@@ -17,6 +17,11 @@ interface PresignResult {
   url: string;
 }
 
+export async function presignTemp(filename: string, contentType: string): Promise<PresignResult> {
+  const res = await apiClient.post('/api/images/presign-temp', { filename, contentType });
+  return res.data;
+}
+
 export async function presignUpload(articleId: string, filename: string, contentType: string): Promise<PresignResult> {
   const res = await apiClient.post(`/api/articles/${articleId}/images/presign`, { filename, contentType });
   return res.data;
