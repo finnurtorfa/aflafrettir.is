@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { EnhancedEditor as PlateEditor } from '../components/PlateEditor';
@@ -6,6 +6,8 @@ import type { Category } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { getArticle, createArticle, updateArticle } from '../api/articles';
 import { listCategories } from '../api/categories';
+import { presignUpload, confirmUpload, listImages, deleteImage } from '../api/images';
+import type { ImageRecord } from '../api/images';
 import Container from '@mui/material/Container';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -21,8 +23,15 @@ import Paper from '@mui/material/Paper';
 import Grid from '@mui/material/Grid';
 import Alert from '@mui/material/Alert';
 import CircularProgress from '@mui/material/CircularProgress';
+import LinearProgress from '@mui/material/LinearProgress';
+import IconButton from '@mui/material/IconButton';
+import Tooltip from '@mui/material/Tooltip';
+import Divider from '@mui/material/Divider';
 import SaveIcon from '@mui/icons-material/Save';
 import CancelIcon from '@mui/icons-material/Cancel';
+import UploadFileIcon from '@mui/icons-material/UploadFile';
+import DeleteIcon from '@mui/icons-material/Delete';
+import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 
 const ArticleEditor: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -38,6 +47,14 @@ const ArticleEditor: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+
+  // Image state
+  const [images, setImages] = useState<ImageRecord[]>([]);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadError, setUploadError] = useState('');
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     const init = async () => {
@@ -55,6 +72,9 @@ const ArticleEditor: React.FC = () => {
           setPublished(article.published);
           if (article.publishDate) setPublishDate(article.publishDate.slice(0, 16));
           if (article.categoryId) setCategoryId(article.categoryId);
+
+          const imgs = await listImages(id);
+          setImages(imgs);
         } else if (active.length > 0) {
           setCategoryId(active[0].id);
         }
@@ -66,6 +86,61 @@ const ArticleEditor: React.FC = () => {
     };
     init();
   }, [id]);
+
+  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !id) return;
+    e.target.value = '';
+
+    setUploading(true);
+    setUploadProgress(0);
+    setUploadError('');
+
+    try {
+      // Step 1: get presigned URL
+      const { key, uploadUrl } = await presignUpload(id, file.name, file.type);
+
+      // Step 2: PUT the file directly to MinIO (XHR gives us progress events)
+      await new Promise<void>((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.upload.addEventListener('progress', (ev) => {
+          if (ev.lengthComputable) setUploadProgress(Math.round((ev.loaded / ev.total) * 100));
+        });
+        xhr.addEventListener('load', () => {
+          if (xhr.status >= 200 && xhr.status < 300) resolve();
+          else reject(new Error(`Upload failed: ${xhr.status} ${xhr.statusText}`));
+        });
+        xhr.addEventListener('error', () => reject(new Error('Upload network error')));
+        xhr.open('PUT', uploadUrl);
+        xhr.setRequestHeader('Content-Type', file.type);
+        xhr.send(file);
+      });
+
+      // Step 3: confirm in DB
+      const img = await confirmUpload(id, key, file.name, file.type, file.size);
+      setImages((prev) => [...prev, img]);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Villa við að hlaða upp mynd');
+    } finally {
+      setUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
+  const handleDeleteImage = async (imageId: string) => {
+    try {
+      await deleteImage(imageId);
+      setImages((prev) => prev.filter((img) => img.id !== imageId));
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Villa við að eyða mynd');
+    }
+  };
+
+  const handleCopyUrl = (img: ImageRecord) => {
+    navigator.clipboard.writeText(img.url);
+    setCopiedId(img.id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
 
   const handleSave = async () => {
     if (!title.trim()) {
@@ -194,6 +269,92 @@ const ArticleEditor: React.FC = () => {
             }
             label="Birta strax"
           />
+
+          {/* Image management — only available after article is saved */}
+          <Divider sx={{ my: 3 }} />
+          <Box>
+            <Typography variant="subtitle1" gutterBottom>
+              Myndir
+            </Typography>
+            {!id ? (
+              <Typography variant="body2" color="text.secondary">
+                Vistaðu greinina fyrst til að geta hlaðið upp myndum.
+              </Typography>
+            ) : (
+              <>
+                {uploadError && (
+                  <Alert severity="error" sx={{ mb: 2 }} onClose={() => setUploadError('')}>
+                    {uploadError}
+                  </Alert>
+                )}
+
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={handleImageUpload}
+                />
+                <Button
+                  variant="outlined"
+                  startIcon={uploading ? <CircularProgress size={16} /> : <UploadFileIcon />}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={uploading}
+                  sx={{ mb: 2 }}
+                >
+                  {uploading ? `Hleð upp... ${uploadProgress}%` : 'Hlaða upp mynd'}
+                </Button>
+                {uploading && <LinearProgress variant="determinate" value={uploadProgress} sx={{ mb: 2 }} />}
+
+                {images.length > 0 && (
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 2, mt: 1 }}>
+                    {images.map((img) => (
+                      <Box
+                        key={img.id}
+                        sx={{
+                          position: 'relative',
+                          width: 160,
+                          border: '1px solid',
+                          borderColor: 'divider',
+                          borderRadius: 1,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <Box
+                          component="img"
+                          src={img.url}
+                          alt={img.filename}
+                          sx={{ width: '100%', height: 120, objectFit: 'cover', display: 'block' }}
+                        />
+                        <Box sx={{ p: 0.5, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <Typography
+                            variant="caption"
+                            noWrap
+                            sx={{ maxWidth: 100, overflow: 'hidden', textOverflow: 'ellipsis' }}
+                            title={img.filename}
+                          >
+                            {img.filename}
+                          </Typography>
+                          <Box>
+                            <Tooltip title={copiedId === img.id ? 'Afritað!' : 'Afrita slóð'}>
+                              <IconButton size="small" onClick={() => handleCopyUrl(img)}>
+                                <ContentCopyIcon fontSize="inherit" />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Eyða mynd">
+                              <IconButton size="small" color="error" onClick={() => handleDeleteImage(img.id)}>
+                                <DeleteIcon fontSize="inherit" />
+                              </IconButton>
+                            </Tooltip>
+                          </Box>
+                        </Box>
+                      </Box>
+                    ))}
+                  </Box>
+                )}
+              </>
+            )}
+          </Box>
         </Paper>
       </Container>
     </Layout>
