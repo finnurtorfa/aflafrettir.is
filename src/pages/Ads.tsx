@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { presignAd } from '../api/images';
 import Layout from '../components/Layout';
 import type { Ad } from '../types';
 import Container from '@mui/material/Container';
@@ -18,6 +19,8 @@ import Select from '@mui/material/Select';
 import MenuItem from '@mui/material/MenuItem';
 import Checkbox from '@mui/material/Checkbox';
 import Grid from '@mui/material/Grid';
+import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -32,6 +35,8 @@ const Ads: React.FC = () => {
   const [showForm, setShowForm] = useState(false);
   const [editingAd, setEditingAd] = useState<Ad | null>(null);
   const [imagePreview, setImagePreview] = useState<string>('');
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const [formData, setFormData] = useState({
     title: '',
     imageUrl: '',
@@ -103,16 +108,22 @@ const Ads: React.FC = () => {
     });
   };
 
-  const handleImageUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImageUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file && file.type.startsWith('image/')) {
-      const reader = new FileReader();
-      reader.onload = (e) => {
-        const dataUrl = e.target?.result as string;
-        setFormData({...formData, imageUrl: dataUrl});
-        setImagePreview(dataUrl);
-      };
-      reader.readAsDataURL(file);
+    event.target.value = '';
+    if (!file || !file.type.startsWith('image/')) return;
+
+    setUploadingImage(true);
+    setUploadError('');
+    try {
+      const { uploadUrl, url } = await presignAd(file.name, file.type);
+      await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+      setFormData({ ...formData, imageUrl: url });
+      setImagePreview(url);
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Villa við að hlaða upp mynd');
+    } finally {
+      setUploadingImage(false);
     }
   };
 
@@ -158,9 +169,10 @@ const Ads: React.FC = () => {
                     <Button
                       variant="outlined"
                       component="label"
-                      startIcon={<UploadIcon />}
+                      startIcon={uploadingImage ? <CircularProgress size={16} /> : <UploadIcon />}
+                      disabled={uploadingImage}
                     >
-                      Hlaða upp mynd
+                      {uploadingImage ? 'Hleð upp...' : 'Hlaða upp mynd'}
                       <input
                         type="file"
                         accept="image/*"
@@ -183,6 +195,11 @@ const Ads: React.FC = () => {
                       size="small"
                     />
                   </Box>
+                  {uploadError && (
+                    <Alert severity="error" sx={{ mb: 1 }} onClose={() => setUploadError('')}>
+                      {uploadError}
+                    </Alert>
+                  )}
                   {imagePreview && (
                     <Box 
                       sx={{ 
