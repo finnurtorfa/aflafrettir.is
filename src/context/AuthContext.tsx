@@ -34,10 +34,17 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       },
     );
 
+    // Decode the JWT payload to get the real user_id and name claims.
+    const payload = JSON.parse(atob(resp.data.access_token.split('.')[1])) as {
+      user_id?: string;
+      email?: string;
+      name?: string;
+    };
+
     const loggedInUser: User = {
-      id: email,
-      email,
-      name: email,
+      id: payload.user_id ?? email,
+      email: payload.email ?? email,
+      name: payload.name ?? payload.email ?? email,
       token: resp.data.access_token,
     };
     setUser(loggedInUser);
