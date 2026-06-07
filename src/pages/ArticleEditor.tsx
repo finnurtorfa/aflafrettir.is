@@ -2,8 +2,10 @@ import React, { useState, useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import Layout from '../components/Layout';
 import { EnhancedEditor as PlateEditor } from '../components/PlateEditor';
-import type { NewsArticle, Category } from '../types';
+import type { Category } from '../types';
 import { useAuth } from '../context/AuthContext';
+import { getArticle, createArticle, updateArticle } from '../api/articles';
+import { listCategories } from '../api/categories';
 import Container from '@mui/material/Container';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
@@ -17,6 +19,8 @@ import FormControlLabel from '@mui/material/FormControlLabel';
 import Checkbox from '@mui/material/Checkbox';
 import Paper from '@mui/material/Paper';
 import Grid from '@mui/material/Grid';
+import Alert from '@mui/material/Alert';
+import CircularProgress from '@mui/material/CircularProgress';
 import SaveIcon from '@mui/icons-material/Save';
 import CancelIcon from '@mui/icons-material/Cancel';
 
@@ -24,96 +28,84 @@ const ArticleEditor: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { user } = useAuth();
+
   const [title, setTitle] = useState('');
-  const [name, setName] = useState('');
-  const [publishDate, setPublishDate] = useState(new Date().toISOString().slice(0, 16));
-  const [category, setCategory] = useState('');
+  const [categoryId, setCategoryId] = useState<string>('');
   const [categories, setCategories] = useState<Category[]>([]);
   const [published, setPublished] = useState(false);
+  const [publishDate, setPublishDate] = useState(new Date().toISOString().slice(0, 16));
   const [editorContent, setEditorContent] = useState<string>('');
-
-  // Extract plain text from legacy Slate JSON format
-  const slateToText = (json: unknown[]): string => {
-    const extractText = (nodes: unknown[]): string =>
-      nodes.map((n: any) => {
-        if (typeof n.text === 'string') return n.text;
-        if (Array.isArray(n.children)) return extractText(n.children);
-        return '';
-      }).join('');
-    return `<p>${extractText(json)}</p>`;
-  };
+  const [loading, setLoading] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
-    const savedCategories = JSON.parse(localStorage.getItem('categories') || '[]') as Category[];
-    const activeCategories = savedCategories.filter(cat => cat.isActive);
-    setCategories(activeCategories);
-    
-    if (activeCategories.length > 0 && !category) {
-      setCategory(activeCategories[0].name);
-    }
+    const init = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        const [cats] = await Promise.all([listCategories()]);
+        const active = cats.filter(c => c.isActive);
+        setCategories(active);
 
-    if (id) {
-      const articles = JSON.parse(localStorage.getItem('articles') || '[]');
-      const article = articles.find((a: NewsArticle) => a.id === id);
-      if (article) {
-        setTitle(article.title);
-        setName(article.name || article.title);
-        setPublishDate(article.publishDate || article.createdAt);
-        setCategory(article.category || (activeCategories.length > 0 ? activeCategories[0].name : ''));
-        try {
-          const parsed = JSON.parse(article.content);
-          // Legacy Slate JSON format (array of nodes) — extract text
-          if (Array.isArray(parsed)) {
-            setEditorContent(slateToText(parsed));
-          } else {
-            setEditorContent(article.content);
-          }
-        } catch {
-          // Plain text or HTML — use as-is
+        if (id) {
+          const article = await getArticle(id);
+          setTitle(article.title);
           setEditorContent(article.content);
+          setPublished(article.published);
+          if (article.publishDate) setPublishDate(article.publishDate.slice(0, 16));
+          if (article.categoryId) setCategoryId(article.categoryId);
+        } else if (active.length > 0) {
+          setCategoryId(active[0].id);
         }
-        setPublished(article.published);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Villa við að sækja gögn');
+      } finally {
+        setLoading(false);
       }
-    }
+    };
+    init();
   }, [id]);
 
-  const handleSave = () => {
-    const content = editorContent;
-    const articles = JSON.parse(localStorage.getItem('articles') || '[]');
-    
-    if (id) {
-      const index = articles.findIndex((a: NewsArticle) => a.id === id);
-      if (index !== -1) {
-        articles[index] = {
-          ...articles[index],
-          title,
-          name,
-          content,
-          publishDate,
-          category,
-          published,
-          updatedAt: new Date().toISOString(),
-        };
-      }
-    } else {
-      const newArticle: NewsArticle = {
-        id: Date.now().toString(),
-        title,
-        name,
-        content,
-        author: user?.name || 'Admin',
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-        publishDate,
-        category,
-        published,
-      };
-      articles.push(newArticle);
+  const handleSave = async () => {
+    if (!title.trim()) {
+      setError('Titill er nauðsynlegur');
+      return;
     }
-    
-    localStorage.setItem('articles', JSON.stringify(articles));
-    navigate('/articles');
+    setSaving(true);
+    setError('');
+    try {
+      const payload = {
+        title: title.trim(),
+        content: editorContent,
+        author: user?.id ?? 'admin',
+        categoryId: categoryId || null,
+        published,
+        publishDate: publishDate ? new Date(publishDate).toISOString() : null,
+      };
+
+      if (id) {
+        await updateArticle(id, payload);
+      } else {
+        await createArticle(payload);
+      }
+      navigate('/articles');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Villa við að vista frétt');
+    } finally {
+      setSaving(false);
+    }
   };
+
+  if (loading) {
+    return (
+      <Layout>
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 12 }}>
+          <CircularProgress />
+        </Box>
+      </Layout>
+    );
+  }
 
   return (
     <Layout>
@@ -127,6 +119,7 @@ const ArticleEditor: React.FC = () => {
               variant="outlined"
               onClick={() => navigate('/articles')}
               startIcon={<CancelIcon />}
+              disabled={saving}
             >
               Hætta við
             </Button>
@@ -134,11 +127,15 @@ const ArticleEditor: React.FC = () => {
               variant="contained"
               onClick={handleSave}
               startIcon={<SaveIcon />}
+              disabled={saving}
             >
-              Vista
+              {saving ? 'Vista...' : 'Vista'}
             </Button>
           </Box>
         </Box>
+
+        {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+
         <Paper sx={{ p: 3 }}>
           <Box sx={{ mb: 3 }}>
             <TextField
@@ -148,20 +145,11 @@ const ArticleEditor: React.FC = () => {
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Sláðu inn titil fréttarinnar..."
               variant="outlined"
+              required
             />
           </Box>
           <Grid container spacing={2} sx={{ mb: 3 }}>
-            <Grid size={{ xs: 12, md: 4 }}>
-              <TextField
-                fullWidth
-                label="Nafn fréttarinnar"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="Nafn til birtingar..."
-                required
-              />
-            </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <TextField
                 fullWidth
                 label="Birtingartími"
@@ -171,23 +159,22 @@ const ArticleEditor: React.FC = () => {
                 InputLabelProps={{ shrink: true }}
               />
             </Grid>
-            <Grid size={{ xs: 12, md: 4 }}>
+            <Grid size={{ xs: 12, md: 6 }}>
               <FormControl fullWidth>
                 <InputLabel>Flokkur</InputLabel>
                 <Select
-                  value={category}
+                  value={categoryId}
                   label="Flokkur"
-                  onChange={(e) => setCategory(e.target.value)}
+                  onChange={(e) => setCategoryId(e.target.value)}
                 >
-                  {categories.length === 0 ? (
-                    <MenuItem value="">Engir flokkar í boði</MenuItem>
-                  ) : (
-                    categories.map((cat) => (
-                      <MenuItem key={cat.id} value={cat.name}>
-                        {cat.name}
-                      </MenuItem>
-                    ))
-                  )}
+                  <MenuItem value="">
+                    <em>Enginn flokkur</em>
+                  </MenuItem>
+                  {categories.map((cat) => (
+                    <MenuItem key={cat.id} value={cat.id}>
+                      {cat.name}
+                    </MenuItem>
+                  ))}
                 </Select>
               </FormControl>
             </Grid>

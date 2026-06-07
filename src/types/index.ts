@@ -1,13 +1,22 @@
+export interface Category {
+  id: string;
+  name: string;
+  isActive: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface NewsArticle {
   id: string;
   title: string;
-  name: string;
   content: string;
   author: string;
+  categoryId: string | null;
+  category: Category | null;
   createdAt: string;
   updatedAt: string;
-  publishDate: string;
-  category: string;
+  publishDate: string | null;
   published: boolean;
 }
 
@@ -32,13 +41,4 @@ export interface FishingReport {
   quantity: number;
   date: string;
   location: string;
-}
-
-export interface Category {
-  id: string;
-  name: string;
-  isActive: boolean;
-  order: number;
-  createdAt: string;
-  updatedAt: string;
 }

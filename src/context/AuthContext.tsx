@@ -30,7 +30,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         client_secret,
         username: email,
         password,
-        scope: 'api:read profile:read',
+        scope: 'api:read api:write profile:read',
       },
     );
 
