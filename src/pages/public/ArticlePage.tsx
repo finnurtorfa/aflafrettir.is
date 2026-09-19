@@ -110,6 +110,23 @@ const ArticlePage: React.FC = () => {
               {article.title}
             </Typography>
 
+            {/* Cover image */}
+            {article.imageUrl && (
+              <Box
+                component="img"
+                src={article.imageUrl}
+                alt={article.title}
+                sx={{
+                  width: '100%',
+                  maxHeight: 480,
+                  objectFit: 'cover',
+                  borderRadius: 2,
+                  display: 'block',
+                  mb: 3,
+                }}
+              />
+            )}
+
             <Divider sx={{ mb: 3 }} />
 
             {/* Rich text content */}

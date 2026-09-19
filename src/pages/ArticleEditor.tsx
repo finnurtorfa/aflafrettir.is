@@ -32,6 +32,7 @@ import CancelIcon from '@mui/icons-material/Cancel';
 import UploadFileIcon from '@mui/icons-material/UploadFile';
 import DeleteIcon from '@mui/icons-material/Delete';
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
+import ImageIcon from '@mui/icons-material/Image';
 
 const ArticleEditor: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -43,6 +44,10 @@ const ArticleEditor: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [published, setPublished] = useState(false);
   const [publishDate, setPublishDate] = useState(new Date().toISOString().slice(0, 16));
+  const [imageUrl, setImageUrl] = useState<string>('');
+  const [coverUploading, setCoverUploading] = useState(false);
+  const [coverUploadError, setCoverUploadError] = useState('');
+  const coverInputRef = useRef<HTMLInputElement>(null);
   const [editorContent, setEditorContent] = useState<string>('');
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -72,6 +77,7 @@ const ArticleEditor: React.FC = () => {
           setPublished(article.published);
           if (article.publishDate) setPublishDate(article.publishDate.slice(0, 16));
           if (article.categoryId) setCategoryId(article.categoryId);
+          setImageUrl(article.imageUrl ?? '');
 
           const imgs = await listImages(id);
           setImages(imgs);
@@ -149,6 +155,22 @@ const ArticleEditor: React.FC = () => {
     return url;
   };
 
+  const handleCoverUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    setCoverUploading(true);
+    setCoverUploadError('');
+    try {
+      const url = await uploadImageToStorage(file);
+      setImageUrl(url);
+    } catch (err) {
+      setCoverUploadError(err instanceof Error ? err.message : 'Villa við að hlaða upp forsíðumynd');
+    } finally {
+      setCoverUploading(false);
+    }
+  };
+
   const handleSave = async () => {
     if (!title.trim()) {
       setError('Titill er nauðsynlegur');
@@ -161,6 +183,7 @@ const ArticleEditor: React.FC = () => {
         title: title.trim(),
         content: editorContent,
         author: user?.id ?? 'admin',
+        imageUrl: imageUrl,
         categoryId: categoryId || null,
         published,
         publishDate: publishDate ? new Date(publishDate).toISOString() : null,
@@ -261,6 +284,64 @@ const ArticleEditor: React.FC = () => {
               </FormControl>
             </Grid>
           </Grid>
+
+          {/* Cover image */}
+          <Box sx={{ mb: 3 }}>
+            <Typography variant="subtitle1" gutterBottom>
+              Forsíðumynd
+            </Typography>
+            {coverUploadError && (
+              <Alert severity="error" sx={{ mb: 1 }} onClose={() => setCoverUploadError('')}>
+                {coverUploadError}
+              </Alert>
+            )}
+            <Box sx={{ display: 'flex', gap: 2, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+              <Box sx={{ flex: 1, minWidth: 240 }}>
+                <TextField
+                  fullWidth
+                  label="Vefslóð forsíðumyndar"
+                  placeholder="https://..."
+                  value={imageUrl}
+                  onChange={(e) => setImageUrl(e.target.value)}
+                  size="small"
+                  helperText="Sláðu inn slóð eða hladdu upp mynd"
+                />
+              </Box>
+              <input
+                ref={coverInputRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={handleCoverUpload}
+              />
+              <Button
+                variant="outlined"
+                startIcon={coverUploading ? <CircularProgress size={16} /> : <ImageIcon />}
+                onClick={() => coverInputRef.current?.click()}
+                disabled={coverUploading}
+                sx={{ whiteSpace: 'nowrap' }}
+              >
+                {coverUploading ? 'Hleð upp...' : 'Hlaða upp mynd'}
+              </Button>
+              {imageUrl && (
+                <Tooltip title="Hreinsa forsíðumynd">
+                  <IconButton onClick={() => setImageUrl('')} size="small" color="error">
+                    <DeleteIcon fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              )}
+            </Box>
+            {imageUrl && (
+              <Box sx={{ mt: 2, maxWidth: 400, border: '1px solid', borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
+                <Box
+                  component="img"
+                  src={imageUrl}
+                  alt="Forsíðumynd forskoðun"
+                  sx={{ width: '100%', height: 200, objectFit: 'cover', display: 'block' }}
+                />
+              </Box>
+            )}
+          </Box>
           <Box sx={{ mb: 3 }}>
             <Typography variant="subtitle1" gutterBottom>
               Efni

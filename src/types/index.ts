@@ -12,6 +12,7 @@ export interface NewsArticle {
   title: string;
   content: string;
   author: string;
+  imageUrl: string;
   categoryId: string | null;
   category: Category | null;
   createdAt: string;
@@ -37,6 +38,11 @@ export interface User {
   email: string;
   name: string;
   token: string;
+}
+
+export interface SiteSettings {
+  logoUrl: string;
+  updatedAt: string;
 }
 
 export interface FishingReport {

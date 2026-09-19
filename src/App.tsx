@@ -10,6 +10,8 @@ import ArticleEditor from './pages/ArticleEditor';
 import Categories from './pages/Categories';
 import Ads from './pages/Ads';
 import Reports from './pages/Reports';
+import Users from './pages/Users';
+import Settings from './pages/Settings';
 import Home from './pages/public/Home';
 import ArticlePage from './pages/public/ArticlePage';
 import { theme } from './theme';
@@ -34,6 +36,8 @@ function App() {
             <Route path="/categories" element={<ProtectedRoute><Categories /></ProtectedRoute>} />
             <Route path="/ads" element={<ProtectedRoute><Ads /></ProtectedRoute>} />
             <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
+            <Route path="/users" element={<ProtectedRoute><Users /></ProtectedRoute>} />
+            <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Router>

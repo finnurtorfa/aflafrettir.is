@@ -5,6 +5,7 @@ export interface CreateArticleRequest {
   title: string;
   content: string;
   author: string;
+  imageUrl?: string;
   categoryId?: string | null;
   published: boolean;
   publishDate?: string | null;
@@ -14,6 +15,7 @@ export interface UpdateArticleRequest {
   title?: string;
   content?: string;
   author?: string;
+  imageUrl?: string | null;
   categoryId?: string | null;
   published?: boolean;
   publishDate?: string | null;

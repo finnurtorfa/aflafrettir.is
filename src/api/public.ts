@@ -1,6 +1,6 @@
 import axios from 'axios';
 import settings from '../../settings.json';
-import type { NewsArticle, Category, Ad } from '../types';
+import type { NewsArticle, Category, Ad, SiteSettings } from '../types';
 
 const publicClient = axios.create({ baseURL: settings.api.host });
 
@@ -22,4 +22,9 @@ export async function fetchPublicCategories(): Promise<Category[]> {
 export async function fetchPublicAds(): Promise<Ad[]> {
   const res = await publicClient.get('/public/ads');
   return res.data.ads ?? [];
+}
+
+export async function fetchPublicSettings(): Promise<SiteSettings> {
+  const res = await publicClient.get('/public/settings');
+  return res.data;
 }

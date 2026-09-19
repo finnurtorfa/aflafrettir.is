@@ -52,8 +52,14 @@ const Layout: React.FC<LayoutProps> = ({ children }) => {
             <Button color="inherit" component={Link} to="/ads">
               Auglýsingar
             </Button>
+            <Button color="inherit" component={Link} to="/users">
+              Notendur
+            </Button>
             <Button color="inherit" component={Link} to="/reports">
               Skýrslur
+            </Button>
+            <Button color="inherit" component={Link} to="/settings">
+              Stillingar
             </Button>
           </Box>
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>

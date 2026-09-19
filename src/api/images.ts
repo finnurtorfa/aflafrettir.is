@@ -22,6 +22,11 @@ export async function presignAd(filename: string, contentType: string): Promise<
   return res.data;
 }
 
+export async function presignLogo(filename: string, contentType: string): Promise<PresignResult> {
+  const res = await apiClient.post('/api/settings/logo/presign', { filename, contentType });
+  return res.data;
+}
+
 export async function presignTemp(filename: string, contentType: string): Promise<PresignResult> {
   const res = await apiClient.post('/api/images/presign-temp', { filename, contentType });
   return res.data;
