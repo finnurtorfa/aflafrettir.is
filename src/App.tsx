@@ -10,6 +10,8 @@ import ArticleEditor from './pages/ArticleEditor';
 import Categories from './pages/Categories';
 import Ads from './pages/Ads';
 import Reports from './pages/Reports';
+import Home from './pages/public/Home';
+import ArticlePage from './pages/public/ArticlePage';
 import { theme } from './theme';
 
 function App() {
@@ -18,68 +20,24 @@ function App() {
       <CssBaseline />
       <AuthProvider>
         <Router>
-            <Routes>
-              <Route path="/" element={<Login />} />
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedRoute>
-                    <Dashboard />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/articles"
-                element={
-                  <ProtectedRoute>
-                    <Articles />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/articles/new"
-                element={
-                  <ProtectedRoute>
-                    <ArticleEditor />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/articles/edit/:id"
-                element={
-                  <ProtectedRoute>
-                    <ArticleEditor />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/categories"
-                element={
-                  <ProtectedRoute>
-                    <Categories />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/ads"
-                element={
-                  <ProtectedRoute>
-                    <Ads />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/reports"
-                element={
-                  <ProtectedRoute>
-                    <Reports />
-                  </ProtectedRoute>
-                }
-              />
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </Router>
-        </AuthProvider>
+          <Routes>
+            {/* Public site */}
+            <Route path="/" element={<Home />} />
+            <Route path="/article/:id" element={<ArticlePage />} />
+
+            {/* Admin area */}
+            <Route path="/admin" element={<Login />} />
+            <Route path="/dashboard" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="/articles" element={<ProtectedRoute><Articles /></ProtectedRoute>} />
+            <Route path="/articles/new" element={<ProtectedRoute><ArticleEditor /></ProtectedRoute>} />
+            <Route path="/articles/edit/:id" element={<ProtectedRoute><ArticleEditor /></ProtectedRoute>} />
+            <Route path="/categories" element={<ProtectedRoute><Categories /></ProtectedRoute>} />
+            <Route path="/ads" element={<ProtectedRoute><Ads /></ProtectedRoute>} />
+            <Route path="/reports" element={<ProtectedRoute><Reports /></ProtectedRoute>} />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Router>
+      </AuthProvider>
     </ThemeProvider>
   );
 }

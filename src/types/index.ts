@@ -25,8 +25,11 @@ export interface Ad {
   title: string;
   imageUrl: string;
   linkUrl: string;
-  position: string;
+  position: 'main' | 'sidebar' | 'integrated';
   active: boolean;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
 }
 
 export interface User {
