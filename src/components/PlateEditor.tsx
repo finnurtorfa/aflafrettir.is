@@ -6,6 +6,8 @@ import { Table, TableRow, TableCell, TableHeader } from '@tiptap/extension-table
 import { Link } from '@tiptap/extension-link';
 import TextAlign from '@tiptap/extension-text-align';
 import Underline from '@tiptap/extension-underline';
+import { Color } from '@tiptap/extension-color';
+import { TextStyle } from '@tiptap/extension-text-style';
 import Placeholder from '@tiptap/extension-placeholder';
 import Box from '@mui/material/Box';
 import Paper from '@mui/material/Paper';
@@ -137,6 +139,29 @@ export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChang
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   /** Resolves a File to a src string — uploads to S3 if uploadImage is provided, otherwise base64. */
+  const escapeHtml = (s: string) =>
+    s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+  // Builds an HTML <table> from tab-separated plain text, the format
+  // spreadsheet apps (LibreOffice Calc, Excel, Google Sheets) put on the
+  // clipboard as text/plain when text/html isn't available (common on
+  // Linux/X11, e.g. LibreOffice Calc).
+  const tsvToTableHtml = (text: string): string | null => {
+    const rows = text.replace(/\r\n?/g, '\n').split('\n').filter((r) => r.length > 0);
+    if (rows.length === 0 || !rows.some((r) => r.includes('\t'))) return null;
+
+    const cells = rows.map((r) => r.split('\t'));
+    const body = cells
+      .map(
+        (row, i) =>
+          `<tr>${row
+            .map((c) => `<${i === 0 ? 'th' : 'td'}>${escapeHtml(c)}</${i === 0 ? 'th' : 'td'}>`)
+            .join('')}</tr>`
+      )
+      .join('');
+    return `<table><tbody>${body}</tbody></table>`;
+  };
+
   const resolveImageSrc = async (file: File): Promise<string> => {
     if (uploadImage) return uploadImage(file);
     return new Promise((resolve) => {
@@ -146,10 +171,70 @@ export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChang
     });
   };
 
+  // Converts legacy <font color/face/size> presentation tags into inline
+  // styles/spans. Browsers don't reflect <font color="..."> through the
+  // element's `style` property, so ProseMirror's style-based Color/TextStyle
+  // parse rules never see it and the color/font is silently dropped —
+  // exactly the difference between the legacy site (which renders the raw
+  // pasted HTML as-is) and this editor otherwise.
+  const normalizeLegacyHtml = (html: string): string => {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    doc.querySelectorAll('font').forEach((el) => {
+      const styles: string[] = [];
+      const color = el.getAttribute('color');
+      const face = el.getAttribute('face');
+      if (color) styles.push(`color: ${color}`);
+      if (face) styles.push(`font-family: ${face}`);
+      const span = doc.createElement('span');
+      if (styles.length) span.setAttribute('style', styles.join('; '));
+      while (el.firstChild) span.appendChild(el.firstChild);
+      el.replaceWith(span);
+    });
+    // Legacy spreadsheet exports set column widths via <colgroup><col width>
+    // rather than the `colwidth` cell attribute TipTap's Table extension
+    // reads on paste, so those widths get silently discarded and every
+    // column ends up the same generic size. Copy them onto each cell.
+    doc.querySelectorAll('table').forEach((table) => {
+      // Two column-width formats seen in the wild: a single <colgroup> with
+      // one <col width> per column (legacy site export), or one <colgroup
+      // width="N"> per column with no <col> children at all (real
+      // LibreOffice Calc clipboard export).
+      const colEls = Array.from(table.querySelectorAll(':scope > colgroup > col'));
+      const colgroupEls = Array.from(table.querySelectorAll(':scope > colgroup'));
+      const widthSource = colEls.length ? colEls : colgroupEls;
+      if (!widthSource.length) return;
+      const widths = widthSource.map((el) => parseInt(el.getAttribute('width') || '', 10));
+      if (widths.every((w) => !w)) return;
+      table.querySelectorAll(':scope > tbody > tr, :scope > tr').forEach((row) => {
+        let colIndex = 0;
+        Array.from(row.children).forEach((cell) => {
+          const span = parseInt(cell.getAttribute('colspan') || '1', 10) || 1;
+          const cellWidths = widths.slice(colIndex, colIndex + span).map((w) => w || 100);
+          if (cellWidths.length) cell.setAttribute('colwidth', cellWidths.join(','));
+          colIndex += span;
+        });
+      });
+    });
+    // Table structural elements can't legally contain text; the
+    // insertContent() path (unlike TipTap's native paste handler) doesn't
+    // discard the whitespace-only text nodes between tags, which otherwise
+    // get turned into phantom empty rows/columns.
+    doc.querySelectorAll('table, thead, tbody, tfoot, tr, colgroup').forEach((el) => {
+      Array.from(el.childNodes).forEach((child) => {
+        if (child.nodeType === Node.TEXT_NODE && !child.textContent?.trim()) {
+          child.remove();
+        }
+      });
+    });
+    return doc.body.innerHTML;
+  };
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({ codeBlock: false }),
       Underline,
+      TextStyle,
+      Color,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
       Link.configure({ openOnClick: false, HTMLAttributes: { rel: 'noopener noreferrer' } }),
       Image.configure({ inline: false }),
@@ -163,7 +248,34 @@ export const EnhancedEditor: React.FC<EnhancedEditorProps> = ({ content, onChang
     onUpdate: ({ editor: e }) => onChange(e.getHTML()),
     editorProps: {
       handlePaste(_view, event) {
-        const items = event.clipboardData?.items;
+        const clipboardData = event.clipboardData;
+        if (!clipboardData) return false;
+
+        // Rich sources (e.g. Excel/Google Sheets table selections) put both an
+        // image/* preview AND text/html markup on the clipboard. Prefer the
+        // HTML (so tables paste as real tables) and only fall back to
+        // inserting a bare image when no HTML is present (e.g. copying an
+        // image from a file manager or another app).
+        const html = clipboardData.getData('text/html');
+        if (html && html.trim()) {
+          if (html.includes('<font') || html.includes('<colgroup') || /\bcol\b[^>]*\bwidth=/.test(html)) {
+            editor?.chain().focus().insertContent(normalizeLegacyHtml(html)).run();
+            return true;
+          }
+          return false;
+        }
+
+        // No HTML on the clipboard — check for tab-separated plain text
+        // (spreadsheet cell selections) and convert it into a real table
+        // instead of falling through to the image below.
+        const text = clipboardData.getData('text/plain');
+        const tableHtml = text ? tsvToTableHtml(text) : null;
+        if (tableHtml) {
+          editor?.chain().focus().insertContent(tableHtml).run();
+          return true;
+        }
+
+        const items = clipboardData.items;
         if (!items) return false;
         for (const item of items) {
           if (item.type.startsWith('image/')) {
