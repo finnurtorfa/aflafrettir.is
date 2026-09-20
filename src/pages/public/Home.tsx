@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchPublishedArticles, fetchPublicAds, fetchPublicSettings } from '../../api/public';
+import { fetchPublishedArticles, fetchPublicAds } from '../../api/public';
 import type { NewsArticle, Ad } from '../../types';
 import Box from '@mui/material/Box';
 import Container from '@mui/material/Container';
@@ -12,9 +12,7 @@ import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Divider from '@mui/material/Divider';
-import AppBar from '@mui/material/AppBar';
-import Toolbar from '@mui/material/Toolbar';
-import Button from '@mui/material/Button';
+import PublicHeader from '../../components/PublicHeader';
 
 const formatDate = (article: NewsArticle) => {
   const d = article.publishDate ?? article.createdAt;
@@ -208,13 +206,11 @@ const Home: React.FC = () => {
   const [ads, setAds] = useState<Ad[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
-  const [logoUrl, setLogoUrl] = useState<string>('');
 
   useEffect(() => {
     Promise.all([fetchPublishedArticles(), fetchPublicAds()])
       .then(([a, d]) => { setArticles(a); setAds(d); })
       .finally(() => setLoading(false));
-    fetchPublicSettings().then(s => setLogoUrl(s.logoUrl)).catch(() => {});
   }, []);
 
   const mainAds = ads.filter(a => a.position === 'main');
@@ -243,31 +239,7 @@ const Home: React.FC = () => {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      {/* Header */}
-      <AppBar position="sticky" elevation={1}>
-        <Toolbar sx={{ maxWidth: 1200, width: '100%', mx: 'auto', px: { xs: 2, md: 3 } }}>
-          <Box component={Link} to="/" sx={{ textDecoration: 'none', color: 'inherit', flexGrow: 1 }}>
-            {logoUrl ? (
-              <Box
-                component="img"
-                src={logoUrl}
-                alt="Aflafréttir"
-                sx={{ height: 40, maxWidth: 220, objectFit: 'contain', display: 'block' }}
-              />
-            ) : (
-              <Typography variant="h5" sx={{ fontWeight: 900, letterSpacing: -0.5, lineHeight: 1.2 }}>
-                Aflafréttir
-              </Typography>
-            )}
-            <Typography variant="caption" sx={{ fontWeight: 600, letterSpacing: 1, opacity: 0.85 }}>
-              SJÁVARÚTVEGSFRÉTTIR ÍSLANDS
-            </Typography>
-          </Box>
-          <Button component={Link} to="/admin" variant="outlined" color="inherit" size="small" sx={{ ml: 2, borderColor: 'white' }}>
-            Stjórnborð
-          </Button>
-        </Toolbar>
-      </AppBar>
+      <PublicHeader />
 
       <Container maxWidth="lg" sx={{ py: 3 }}>
         {/* Main banner ad */}

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate } from 'react-router-dom';
 import { fetchPublicArticle } from '../../api/public';
 import type { NewsArticle } from '../../types';
 import Box from '@mui/material/Box';
@@ -8,8 +8,7 @@ import Typography from '@mui/material/Typography';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
-import AppBar from '@mui/material/AppBar';
-import Toolbar from '@mui/material/Toolbar';
+import PublicHeader from '../../components/PublicHeader';
 import Button from '@mui/material/Button';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import Divider from '@mui/material/Divider';
@@ -37,36 +36,7 @@ const ArticlePage: React.FC = () => {
 
   return (
     <Box sx={{ minHeight: '100vh', bgcolor: 'background.default' }}>
-      {/* Header */}
-      <AppBar position="sticky" elevation={1} sx={{ bgcolor: 'white', color: 'text.primary' }}>
-        <Toolbar sx={{ maxWidth: 1200, width: '100%', mx: 'auto', px: { xs: 2, md: 3 } }}>
-          <Typography
-            component={Link}
-            to="/"
-            variant="h5"
-            sx={{
-              fontWeight: 900,
-              color: 'primary.main',
-              textDecoration: 'none',
-              letterSpacing: -0.5,
-              flexGrow: 1,
-            }}
-          >
-            Aflafréttir
-          </Typography>
-          <Button component={Link} to="/admin" variant="outlined" size="small">
-            Stjórnborð
-          </Button>
-        </Toolbar>
-      </AppBar>
-
-      <Box sx={{ bgcolor: 'primary.main', py: 0.5 }}>
-        <Container maxWidth="lg">
-          <Typography variant="caption" sx={{ color: 'white', fontWeight: 600, letterSpacing: 1 }}>
-            SJÁVARÚTVEGSFRÉTTIR ÍSLANDS
-          </Typography>
-        </Container>
-      </Box>
+      <PublicHeader />
 
       <Container maxWidth="md" sx={{ py: 4 }}>
         <Button
