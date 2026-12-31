@@ -79,22 +79,26 @@ def remove_html_tags(string):
 
 
 def truncate(string, length=250, suffix=' ...', span=True):
-  """ Returns the first 'length' characters from a string plus a suffix """
+  """ End the excerpt with punctuation before adding the optional suffix. """
+  endings = ('.', '!', '?', '…')
   if len(string) <= length:
-    return string
-  else:
-    list_out = string[:length + 1].split(' ')[0:-1]
+    text = string.rstrip()
+    if not text or text.endswith(endings):
+      return string
+    return text + '. '
 
-    last = list_out[-1]
+  # Prefer whole words, but allow a single word longer than the limit.
+  boundary = string.rfind(' ', 0, length + 1)
+  text = string[:boundary if boundary > 0 else length].rstrip()
+  if not text or length <= 0:
+    return ''
+  if not text.endswith(endings):
+    text += '.'
 
-    if span:
-      last = '<span class="readmore">' + last + suffix + '</span>'
-    else:
-      last = '...'
-
-    list_out[-1] = last
-
-    return ' '.join(list_out)
+  if not span:
+    return text + suffix
+  prefix, space, last = text.rpartition(' ')
+  return prefix + space + '<span class="readmore">' + last + suffix + '</span>'
 
 
 def get_all_imgs(html):
